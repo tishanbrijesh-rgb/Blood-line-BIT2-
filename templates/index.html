@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>FaceTrap — Glass Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{
+      --bg1: #071026;
+      --bg2: #071a36;
+      --glass: rgba(255,255,255,0.04);
+      --muted: #9aa6c0;
+      --text: #e6eef9;
+      --accent: linear-gradient(90deg,#00d9ff,#7c4dff);
+      --card-blur: 12px;
+      --radius:14px;
+      --success: #2ed573;
+      --danger:#ff6b6b;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--text);background:linear-gradient(180deg,var(--bg1),var(--bg2));-webkit-font-smoothing:antialiased}
+    .app{max-width:1300px;margin:20px auto;padding:22px}
+    header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+    .brand{display:flex;gap:14px;align-items:center}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,#00d9ff,#7c4dff);display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 8px 40px rgba(0,0,0,0.5)}
+    h1{margin:0;font-size:20px}
+    .subtitle{font-size:13px;color:var(--muted)}
+
+    .controls{display:flex;gap:10px;align-items:center}
+    .btn{padding:9px 14px;border-radius:12px;border:none;cursor:pointer;font-weight:600;box-shadow:0 6px 18px rgba(4,8,20,0.5)}
+    .btn.ghost{background:transparent;color:var(--text);border:1px solid rgba(255,255,255,0.04)}
+    .btn.primary{background:linear-gradient(90deg,#00d9ff,#7c4dff);color:#021;}
+    .btn.warn{background:linear-gradient(90deg,#ffd37a,#ff9a6b);color:#051}
+    .btn.snap{background:rgba(255,255,255,0.06);color:var(--text)}
+
+    .layout{display:grid;grid-template-columns:1.5fr .9fr;gap:18px}
+    @media(max-width:980px){.layout{grid-template-columns:1fr} header{flex-direction:column;align-items:flex-start}}
+
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:var(--radius);padding:16px;border:1px solid rgba(255,255,255,0.03);backdrop-filter: blur(var(--card-blur));box-shadow: 0 10px 30px rgba(2,8,20,0.6)}
+    .video-card{height:640px;display:flex;flex-direction:column;gap:12px}
+    .video-wrap{display:flex;gap:12px;align-items:stretch;height:100%}
+    .status-col{width:140px;background:rgba(255,255,255,0.02);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+    .status-badge{display:flex;align-items:center;gap:8px;font-weight:700}
+    .dot{width:12px;height:12px;border-radius:50%}
+    .dot.real{background:var(--success)}
+    .muted{color:var(--muted);font-size:13px}
+
+    .feed{flex:1;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,0.035);position:relative;background:#000;display:flex;align-items:center;justify-content:center}
+    #liveFeed{width:100%;height:100%;object-fit:cover;display:block}
+    .feed-overlay{position:absolute;left:16px;top:14px;padding:10px 12px;border-radius:10px;background:linear-gradient(180deg, rgba(0,0,0,0.6), rgba(0,0,0,0.25));color:#fff;font-weight:700;z-index:4}
+    .fallback{color:var(--muted);font-size:15px;text-align:center;padding:20px}
+
+    .video-controls{display:flex;gap:10px;align-items:center;margin-top:6px}
+    .upload-card{margin-top:12px;border-radius:12px;padding:14px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));border:1px solid rgba(255,255,255,0.02)}
+
+    .metrics-col{display:flex;flex-direction:column;gap:12px}
+    .metric{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.02)}
+    .metric h4{margin:0;font-size:13px;color:var(--muted)}
+    .metric .value{font-weight:800;font-size:18px}
+
+    .chart-box{height:140px}
+
+    .logs{height:220px;overflow:auto;background:rgba(0,0,0,0.12);padding:10px;border-radius:10px;font-family:monospace;font-size:13px;color:var(--muted)}
+
+    input[type=file]{color:var(--muted)}
+    .small{font-size:13px;color:var(--muted)}
+    .thumb{width:150px;height:110px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,0.03)}
+
+    footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo">🔎</div>
+        <div>
+          <h1>FaceTrap</h1>
+          <div class="subtitle">Glass Dashboard — Real-time deepfake detection</div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn ghost" id="logsBtn">Logs</button>
+        <button class="btn snap" id="snapTop">Snapshot</button>
+        <button class="btn primary" id="startTop">Start</button>
+        <button class="btn" id="pauseTop">Pause</button>
+        <button class="btn warn" id="stopTop">Stop</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <div class="card video-card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>Live Feed</strong>
+          <span class="small" id="liveState">Idle</span>
+        </div>
+
+        <div class="video-wrap">
+          <div class="status-col">
+            <div class="status-badge"><span class="dot real" id="statusDot"></span><span id="statusText">NO FACE</span></div>
+            <div class="muted">Confidence <div style="font-weight:700" id="confVal">—</div></div>
+            <div class="muted">Frames <div style="font-weight:700" id="frames">0</div></div>
+            <div class="muted">FPS <div style="font-weight:700" id="fps">0</div></div>
+            <div style="height:8px"></div>
+            <label class="small">Overlay <input type="checkbox" id="overlay" checked style="margin-left:8px"></label>
+          </div>
+
+          <div class="feed">
+            <div class="feed-overlay" id="feedOverlay">STATUS: <span id="feedLabel">—</span></div>
+            <img id="liveFeed" alt="Live video feed" crossorigin="anonymous">
+            <div class="fallback" id="fallbackMsg">Stream not available — click <strong>Start</strong></div>
+          </div>
+        </div>
+
+        <div class="video-controls">
+          <div style="display:flex;gap:8px">
+            <button class="btn" id="startBtn">▶ Start</button>
+            <button class="btn" id="pauseBtn">⏸ Pause</button>
+            <button class="btn warn" id="stopBtn">✖ Stop</button>
+          </div>
+
+          <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+            <button class="btn snap" id="captureBtn">📷 Capture</button>
+            <div class="small">Snapshot opens in new tab</div>
+          </div>
+        </div>
+
+        <div class="upload-card">
+          <h3 style="margin:0 0 8px 0">Upload Model & Run on Video</h3>
+          <div style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap">
+            <div>
+              <div class="small">Model file (.tflite, .pt, .pth, .pb)</div>
+              <input type="file" id="modelInput"><button class="btn" id="modelUploadBtn" style="margin-left:8px">Upload & Load</button>
+              <div id="modelStatus" class="small">No model loaded</div>
+            </div>
+
+            <div>
+              <div class="small">Video file (mp4, mov, avi)</div>
+              <input type="file" id="videoInput"><button class="btn primary" id="videoUploadBtn" style="margin-left:8px">Upload & Run</button>
+              <div class="small">Sample rate <input id="sampleRate" type="number" value="10" style="width:70px"> Resize <input id="resizeShort" type="number" value="224" style="width:70px"></div>
+            </div>
+
+            <div style="flex:1">
+              <div id="inferResult" style="display:none;margin-top:8px">
+                <h4 style="margin:0 0 6px 0">Inference</h4>
+                <pre id="explain" style="background:rgba(0,0,0,0.25);padding:10px;border-radius:8px;max-height:160px;overflow:auto"></pre>
+                <div id="thumbs" style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="metrics-col">
+        <div class="card metric">
+          <div>
+            <h4>Blink Rate</h4>
+            <div class="value" id="blink">— /s</div>
+            <div class="muted">Recent blink activity</div>
+          </div>
+          <div class="chart-box"><canvas id="cBlink"></canvas></div>
+        </div>
+
+        <div class="card metric">
+          <div>
+            <h4>Head Tilt Variance</h4>
+            <div class="value" id="headVar">—</div>
+            <div class="muted">Micro head motion</div>
+          </div>
+          <div class="chart-box"><canvas id="cHead"></canvas></div>
+        </div>
+
+        <div class="card">
+          <h4 style="margin:0 0 8px 0">Recent logs</h4>
+          <div class="logs" id="logArea">No logs yet</div>
+        </div>
+      </div>
+    </div>
+
+    <footer>Tip: Use smaller models or increase sample rate for faster video inference.</footer>
+  </div>
+
+<script>
+// Configuration
+const STREAM = '/video_feed';
+const METRICS = '/metrics';
+const UPLOAD_MODEL = '/upload_model';
+const UPLOAD_VIDEO = '/upload_video';
+const FRAMES_ROUTE = '/frames/';
+const POLL = 900;
+
+// UI refs
+const liveImg = document.getElementById('liveFeed');
+const fallback = document.getElementById('fallbackMsg');
+const feedOverlay = document.getElementById('feedOverlay');
+const feedLabel = document.getElementById('feedLabel');
+const statusText = document.getElementById('statusText');
+const statusDot = document.getElementById('statusDot');
+const confVal = document.getElementById('confVal');
+const framesEl = document.getElementById('frames');
+const fpsEl = document.getElementById('fps');
+const logArea = document.getElementById('logArea');
+const inferResult = document.getElementById('inferResult');
+const explain = document.getElementById('explain');
+const thumbs = document.getElementById('thumbs');
+
+// Buttons
+document.getElementById('startTop').onclick = () => startStream();
+document.getElementById('startBtn').onclick = () => startStream();
+document.getElementById('pauseTop').onclick = () => pauseStream();
+document.getElementById('pauseBtn').onclick = () => pauseStream();
+document.getElementById('stopTop').onclick = () => stopStream();
+document.getElementById('stopBtn').onclick = () => stopStream();
+document.getElementById('captureBtn').onclick = () => window.open('/capture', '_blank');
+document.getElementById('snapTop').onclick = () => window.open('/capture', '_blank');
+
+// upload
+document.getElementById('modelUploadBtn').onclick = async () => {
+  const f = document.getElementById('modelInput').files[0];
+  if(!f){ alert('Select a model first'); return; }
+  const fd = new FormData(); fd.append('model_file', f);
+  document.getElementById('modelStatus').textContent = 'Uploading...';
+  const r = await fetch(UPLOAD_MODEL, {method:'POST', body: fd});
+  const j = await r.json();
+  if(!r.ok){ document.getElementById('modelStatus').textContent = 'Upload failed'; return; }
+  document.getElementById('modelStatus').textContent = 'Loaded: ' + (j.type || j.path || 'ok');
+};
+
+document.getElementById('videoUploadBtn').onclick = async () => {
+  const f = document.getElementById('videoInput').files[0];
+  if(!f){ alert('Select a video'); return; }
+  const fd = new FormData(); fd.append('video_file', f);
+  fd.append('frame_sample_rate', document.getElementById('sampleRate').value || 10);
+  fd.append('resize', document.getElementById('resizeShort').value || 224);
+  inferResult.style.display = 'block'; explain.textContent = 'Processing...';
+  thumbs.innerHTML = '';
+  try{
+    const r = await fetch(UPLOAD_VIDEO, {method:'POST', body: fd});
+    const j = await r.json();
+    if(!r.ok){ explain.textContent = 'Upload/processing failed: ' + (j.error || 'unknown'); return; }
+    explain.textContent = j.explanation || JSON.stringify(j.summary, null, 2);
+    thumbs.innerHTML = '';
+    if(j.top_frames && j.top_frames.length){
+      j.top_frames.forEach(p => {
+        const fn = p.split('/').pop();
+        const img = document.createElement('img');
+        img.src = FRAMES_ROUTE + encodeURIComponent(fn);
+        img.className = 'thumb';
+        thumbs.appendChild(img);
+      });
+    }
+  }catch(e){
+    explain.textContent = 'Error processing video';
+  }
+};
+
+// stream handling
+let running=false, frameCount=0, fpsCounter=0, lastTick=Date.now();
+function startStream(){ if(running) return; liveImg.src = STREAM + '?_=' + Date.now(); running=true; fallback.style.display='none'; document.getElementById('liveState').textContent='Running'; }
+function pauseStream(){ fetch('/pause',{method:'POST'}).catch(()=>{}); document.getElementById('liveState').textContent='Paused'; }
+function stopStream(){ liveImg.src=''; running=false; fallback.style.display='block'; document.getElementById('liveState').textContent='Stopped'; }
+
+liveImg.addEventListener('load', ()=>{ frameCount++; fpsCounter++; framesEl.textContent = frameCount; const now = Date.now(); if(now - lastTick >= 1000){ fpsEl.textContent = fpsCounter; fpsCounter=0; lastTick=now; } });
+liveImg.addEventListener('error', ()=>{ fallback.style.display='block'; document.getElementById('liveState').textContent='No stream'; });
+
+// charts
+const blinkCtx = document.getElementById('cBlink').getContext('2d');
+const headCtx = document.getElementById('cHead').getContext('2d');
+const blinkChart = new Chart(blinkCtx, {type:'line',data:{labels:[],datasets:[{data:[],borderColor:'#00d9ff',tension:0.3}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+const headChart = new Chart(headCtx, {type:'line',data:{labels:[],datasets:[{data:[],borderColor:'#7c4dff',tension:0.3}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+
+// poll metrics
+async function poll(){
+  try{
+    const r = await fetch(METRICS, {cache:'no-store'});
+    if(!r.ok) return;
+    const j = await r.json();
+    const m = j.metrics || {};
+    document.getElementById('blink').textContent = m.avg_blink_rate ? (m.avg_blink_rate.toFixed(2)+' /s') : '—';
+    document.getElementById('headVar').textContent = m.head_tilt_variance ? m.head_tilt_variance.toFixed(3) : '—';
+    document.getElementById('confVal').textContent = j.confidence ? (j.confidence*100).toFixed(1)+'%' : '—';
+    document.getElementById('feedLabel').textContent = j.label || '—';
+    document.getElementById('statusText').textContent = j.label || '—';
+    // charts update
+    const ts = new Date().toLocaleTimeString();
+    if(typeof m.avg_blink_rate === 'number'){ blinkChart.data.labels.push(ts); blinkChart.data.datasets[0].data.push(m.avg_blink_rate); if(blinkChart.data.datasets[0].data.length>30){ blinkChart.data.labels.shift(); blinkChart.data.datasets[0].data.shift(); } blinkChart.update(); }
+    if(typeof m.head_tilt_variance === 'number'){ headChart.data.labels.push(ts); headChart.data.datasets[0].data.push(m.head_tilt_variance); if(headChart.data.datasets[0].data.length>30){ headChart.data.labels.shift(); headChart.data.datasets[0].data.shift(); } headChart.update(); }
+    // logs
+    const lr = await fetch('/logs'); if(lr.ok){ const lj = await lr.json(); logArea.textContent = (lj.logs||[]).slice(-200).join('\\n'); }
+  }catch(e){}
+}
+setInterval(poll, POLL);
+poll();
+</script>
+</body>
+</html>
